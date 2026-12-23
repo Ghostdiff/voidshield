@@ -20,6 +20,7 @@ interface VoidshieldParams : InstrumentationParameters {
     @get:Input val deadCodeInsert: Property<Boolean>
     @get:Input val nopPadding: Property<Boolean>
     @get:Input val stringEncrypt: Property<Boolean>
+    @get:Input val arithmeticObfuscation: Property<Boolean>
 }
 
 abstract class VoidshieldClassVisitorFactory :
@@ -43,7 +44,8 @@ abstract class VoidshieldClassVisitorFactory :
             controlFlowDiversify = params.controlFlowDiversify.get(),
             deadCodeInsert = params.deadCodeInsert.get(),
             nopPadding = params.nopPadding.get(),
-            stringEncrypt = params.stringEncrypt.get()
+            stringEncrypt = params.stringEncrypt.get(),
+            arithmeticObfuscation = params.arithmeticObfuscation.get()
         )
     }
 

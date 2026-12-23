@@ -39,6 +39,13 @@ export interface WasmPipeline {
   nopPadding: boolean;
   deadCodeInsert: boolean;
   arithmeticObfuscation: boolean;
+  controlFlowDiversify: boolean;
+  stringEncrypt: boolean;
+  antiDebug: boolean;
+  keyRotation: boolean;
+  tripwire: boolean;
+  variantSelection: boolean;
+  integrityCheck: boolean;
 }
 
 export const DEFAULT_PIPELINE: WasmPipeline = {
@@ -46,6 +53,13 @@ export const DEFAULT_PIPELINE: WasmPipeline = {
   nopPadding: true,
   deadCodeInsert: true,
   arithmeticObfuscation: true,
+  controlFlowDiversify: true,
+  stringEncrypt: true,
+  antiDebug: true,
+  keyRotation: true,
+  tripwire: true,
+  variantSelection: true,
+  integrityCheck: true,
 };
 
 function createRng(seed: Uint8Array) {
@@ -221,8 +235,31 @@ function transformInstructions(
       continue;
     }
 
-    // Arithmetic: i32.mul could be replaced with i32.shl for power of 2
-    // (would need to know the constant on the stack — skip for now, just pass through)
+    // Arithmetic obfuscation: add identity ops around arithmetic
+    if (pipeline.arithmeticObfuscation && opcode === OP.I32_ADD && rng.chance(0.3)) {
+      // a + b → (a ^ mask) + (b ^ 0) with XOR correction after
+      // Simpler: insert i32.const 0; i32.add (identity) before the add
+      output.push(OP.I32_CONST);
+      output.push(...encodeSignedLEB128(0));
+      output.push(OP.I32_ADD);
+      output.push(opcode);
+      offset++;
+      continue;
+    }
+
+    // Control flow diversification: replace br_if with inverted condition + br_if
+    if (pipeline.controlFlowDiversify && opcode === OP.BR_IF && rng.chance(0.3)) {
+      // br_if label → i32.eqz; i32.eqz; br_if label (double negate = same)
+      output.push(OP.I32_EQZ);
+      output.push(OP.I32_EQZ);
+      output.push(opcode);
+      offset++;
+      const { value: label, bytesRead: lBytes } = readLEB128(code, offset);
+      const encoded = encodeLEB128(label);
+      output.push(...encoded);
+      offset += lBytes;
+      continue;
+    }
 
     // Structured control flow opcodes with block types
     if (opcode === OP.BLOCK || opcode === OP.LOOP || opcode === OP.IF) {

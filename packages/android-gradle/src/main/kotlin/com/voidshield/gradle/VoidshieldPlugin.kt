@@ -16,7 +16,8 @@ class VoidshieldPlugin : Plugin<Project> {
             controlFlowDiversify.convention(true)
             deadCodeInsert.convention(true)
             nopPadding.convention(true)
-            stringEncrypt.convention(false)
+            stringEncrypt.convention(true)
+            arithmeticObfuscation.convention(true)
             releaseOnly.convention(true)
         }
 
@@ -47,6 +48,7 @@ class VoidshieldPlugin : Plugin<Project> {
                 params.deadCodeInsert.set(ext.deadCodeInsert)
                 params.nopPadding.set(ext.nopPadding)
                 params.stringEncrypt.set(ext.stringEncrypt)
+                params.arithmeticObfuscation.set(ext.arithmeticObfuscation)
             }
 
             variant.instrumentation.setAsmFramesComputationMode(

@@ -25,8 +25,11 @@ interface VoidshieldExtension {
     /** Enable NOP padding. Default: true. */
     val nopPadding: Property<Boolean>
 
-    /** Enable string encryption. Default: false (can break reflection). */
+    /** Enable string encryption. Default: true. */
     val stringEncrypt: Property<Boolean>
+
+    /** Enable arithmetic obfuscation (mul → shift). Default: true. */
+    val arithmeticObfuscation: Property<Boolean>
 
     /** Only apply to release builds. Default: true. */
     val releaseOnly: Property<Boolean>

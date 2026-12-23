@@ -9,8 +9,10 @@ mod rng;
 pub mod transform;
 pub mod anti_debug;
 pub mod integrity;
+pub mod runtime;
 
 pub use transform::{transform_source, Pipeline};
+pub use runtime::{VoidshieldRuntime, ThreatLevel, ThreatReport};
 
 /// Encrypt a string literal at compile time, decrypt at runtime.
 #[macro_export]
@@ -170,5 +172,45 @@ mod tests {
         let hash = integrity::compute_hash(data);
         assert!(integrity::verify_hash(data, &hash));
         assert!(!integrity::verify_hash(b"tampered", &hash));
+    }
+
+    #[test]
+    fn control_flow_diversify() {
+        let source = "if x > 0 { a } else { b }";
+        let p = Pipeline { control_flow_diversify: true, ..Pipeline::none() };
+        let mut found = false;
+        for i in 0..20 {
+            let r = transform_source(source, &format!("cf-{i}"), &p);
+            if r.contains("!(!(") { found = true; break; }
+        }
+        assert!(found, "Should diversify control flow with double negation");
+    }
+
+    #[test]
+    fn nop_padding_inserts() {
+        let source = "let a = 1;\nlet b = 2;\nlet c = 3;\nlet d = 4;\nlet e = 5;\n";
+        let p = Pipeline { nop_padding: true, ..Pipeline::none() };
+        let mut found = false;
+        for i in 0..20 {
+            let r = transform_source(source, &format!("nop-{i}"), &p);
+            if r.contains("black_box") { found = true; break; }
+        }
+        assert!(found, "Should insert NOP padding");
+    }
+
+    #[test]
+    fn runtime_key_rotation() {
+        let mut rt = VoidshieldRuntime::new(b"test-secret");
+        let key1 = rt.current_key().to_vec();
+        assert!(!key1.is_empty());
+        let report = rt.check();
+        assert_eq!(report.level, ThreatLevel::None);
+    }
+
+    #[test]
+    fn runtime_variant_selection() {
+        let mut rt = VoidshieldRuntime::new(b"test-secret");
+        let idx = rt.select_variant(&["a", "b", "c"]);
+        assert!(idx < 3);
     }
 }

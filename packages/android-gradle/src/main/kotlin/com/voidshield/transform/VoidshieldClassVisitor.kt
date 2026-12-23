@@ -1,6 +1,7 @@
 package com.voidshield.transform
 
 import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.Label
 import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 
@@ -13,10 +14,13 @@ class VoidshieldClassVisitor(
     private val controlFlowDiversify: Boolean,
     private val deadCodeInsert: Boolean,
     private val nopPadding: Boolean,
-    private val stringEncrypt: Boolean
+    private val stringEncrypt: Boolean,
+    private val arithmeticObfuscation: Boolean,
+    private val antiDebug: Boolean = true
 ) : ClassVisitor(api, next) {
 
     private var className: String = ""
+    private var hasClinitAntiDebug = false
 
     override fun visit(
         version: Int, access: Int, name: String, signature: String?,
@@ -24,6 +28,33 @@ class VoidshieldClassVisitor(
     ) {
         className = name
         super.visit(version, access, name, signature, superName, interfaces)
+    }
+
+    override fun visitEnd() {
+        if (antiDebug && !hasClinitAntiDebug) {
+            val rng = com.voidshield.transform.SeededRng(seed)
+            if (rng.chance(0.3)) {
+                val mv = super.visitMethod(Opcodes.ACC_STATIC, "<clinit>", "()V", null, null)
+                if (mv != null) {
+                    mv.visitCode()
+                    mv.visitMethodInsn(
+                        Opcodes.INVOKESTATIC,
+                        "android/os/Debug",
+                        "isDebuggerConnected",
+                        "()Z",
+                        false
+                    )
+                    val skip = Label()
+                    mv.visitJumpInsn(Opcodes.IFEQ, skip)
+                    mv.visitInsn(Opcodes.RETURN)
+                    mv.visitLabel(skip)
+                    mv.visitInsn(Opcodes.RETURN)
+                    mv.visitMaxs(1, 0)
+                    mv.visitEnd()
+                }
+            }
+        }
+        super.visitEnd()
     }
 
     override fun visitMethod(
@@ -54,7 +85,8 @@ class VoidshieldClassVisitor(
             controlFlowDiversify = controlFlowDiversify,
             deadCodeInsert = deadCodeInsert,
             nopPadding = nopPadding,
-            stringEncrypt = stringEncrypt
+            stringEncrypt = stringEncrypt,
+            arithmeticObfuscation = arithmeticObfuscation
         )
     }
 }

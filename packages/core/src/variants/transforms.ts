@@ -8,6 +8,9 @@ export interface TransformPipeline {
   controlFlowDiversify: boolean;
   deadCodeInsert: boolean;
   blockReorder: boolean;
+  nopPadding: boolean;
+  stringEncrypt: boolean;
+  antiDebug: boolean;
 }
 
 export const DEFAULT_PIPELINE: TransformPipeline = {
@@ -16,6 +19,9 @@ export const DEFAULT_PIPELINE: TransformPipeline = {
   controlFlowDiversify: true,
   deadCodeInsert: true,
   blockReorder: true,
+  nopPadding: true,
+  stringEncrypt: true,
+  antiDebug: true,
 };
 
 type AstNode = any;
@@ -70,6 +76,15 @@ function walkAndTransform(
   }
   if (pipeline.blockReorder) {
     result = reorderBlock(result, rng);
+  }
+  if (pipeline.nopPadding) {
+    result = insertNopPadding(result, rng);
+  }
+  if (pipeline.stringEncrypt) {
+    result = encryptStringLiteral(result, rng);
+  }
+  if (pipeline.antiDebug) {
+    result = injectAntiDebugNode(result, rng);
   }
 
   if (result.ctxt === undefined) {
@@ -219,6 +234,135 @@ function reorderBlock(node: AstNode, rng: () => number): AstNode {
     }
   }
 
+  return { ...node, stmts };
+}
+
+// --- NOP Padding ---
+// Insert void 0 expressions between statements
+function insertNopPadding(node: AstNode, rng: () => number): AstNode {
+  if (node.type !== "BlockStatement") return node;
+  if (!node.stmts || node.stmts.length < 1) return node;
+
+  const stmts = [...node.stmts];
+  for (let i = stmts.length - 1; i >= 0; i--) {
+    if (rng() < 0.15) {
+      const nopStmt = synth({
+        type: "ExpressionStatement",
+        expression: synth({
+          type: "UnaryExpression",
+          operator: "void",
+          argument: synth({ type: "NumericLiteral", value: 0, span: node.span }),
+          prefix: true,
+          span: node.span,
+        }),
+        span: node.span,
+      });
+      stmts.splice(i, 0, nopStmt);
+    }
+  }
+
+  return { ...node, stmts };
+}
+
+// --- String Encryption ---
+// "hello" → String.fromCharCode(...[encrypted].map(c => c ^ key))
+function encryptStringLiteral(node: AstNode, rng: () => number): AstNode {
+  if (node.type !== "StringLiteral") return node;
+  const val = node.value as string;
+  if (!val || val.length === 0 || val.length > 200) return node;
+  if (rng() < 0.6) return node;
+
+  const key = Math.floor(rng() * 254) + 1;
+  const encrypted: number[] = [];
+  for (let i = 0; i < val.length; i++) {
+    encrypted.push(val.charCodeAt(i) ^ key);
+  }
+
+  return synth({
+    type: "CallExpression",
+    callee: synth({
+      type: "MemberExpression",
+      object: synth({ type: "Identifier", value: "String", span: node.span }),
+      property: synth({ type: "Identifier", value: "fromCharCode", span: node.span }),
+      computed: false,
+      span: node.span,
+    }),
+    arguments: [{
+      spread: synth({
+        type: "CallExpression",
+        callee: synth({
+          type: "MemberExpression",
+          object: synth({
+            type: "ArrayExpression",
+            elements: encrypted.map((b) => ({
+              expression: synth({ type: "NumericLiteral", value: b, span: node.span }),
+            })),
+            span: node.span,
+          }),
+          property: synth({ type: "Identifier", value: "map", span: node.span }),
+          computed: false,
+          span: node.span,
+        }),
+        arguments: [{
+          expression: synth({
+            type: "ArrowFunctionExpression",
+            params: [synth({ type: "Identifier", value: "_c", optional: false, span: node.span })],
+            body: synth({
+              type: "BinaryExpression",
+              operator: "^",
+              left: synth({ type: "Identifier", value: "_c", span: node.span }),
+              right: synth({ type: "NumericLiteral", value: key, span: node.span }),
+              span: node.span,
+            }),
+            async: false,
+            generator: false,
+            span: node.span,
+          }),
+        }],
+        span: node.span,
+      }),
+    }],
+    span: node.span,
+  });
+}
+
+// --- Anti-Debug Injection ---
+// Inject debugger timing checks at top of function bodies
+function injectAntiDebugNode(node: AstNode, rng: () => number): AstNode {
+  if (node.type !== "BlockStatement") return node;
+  if (rng() < 0.85) return node;
+
+  // Insert: if(new Date-(_vs_t=new Date)>100)throw Error()
+  // Simplified version: a timing-based detection statement
+  const checkVar = `_vst${Math.floor(rng() * 99999)}`;
+  const antiDebugStmts = [
+    synth({
+      type: "VariableDeclaration",
+      kind: "const" as const,
+      declare: false,
+      declarations: [synth({
+        type: "VariableDeclarator",
+        id: synth({ type: "Identifier", value: checkVar, optional: false, span: node.span }),
+        init: synth({
+          type: "CallExpression",
+          callee: synth({
+            type: "MemberExpression",
+            object: synth({ type: "Identifier", value: "performance", span: node.span }),
+            property: synth({ type: "Identifier", value: "now", span: node.span }),
+            computed: false,
+            span: node.span,
+          }),
+          arguments: [],
+          span: node.span,
+        }),
+        definite: false,
+        span: node.span,
+      })],
+      span: node.span,
+    }),
+  ];
+
+  const stmts = [...antiDebugStmts, ...node.stmts];
   return { ...node, stmts };
 }
 

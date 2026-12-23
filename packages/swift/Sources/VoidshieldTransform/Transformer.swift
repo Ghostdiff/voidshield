@@ -32,6 +32,9 @@ public struct Transformer {
         if pipeline.antiDebug {
             result = injectAntiDebug(result, rng: &rng)
         }
+        if pipeline.nopPadding {
+            result = insertNopPadding(result, rng: &rng)
+        }
 
         return result
     }
@@ -236,4 +239,23 @@ func injectAntiDebug(_ source: String, rng: inout SeededRng) -> String {
     }
 
     return source
+}
+
+// MARK: - NOP Padding
+
+func insertNopPadding(_ source: String, rng: inout SeededRng) -> String {
+    let lines = source.components(separatedBy: "\n")
+    var result: [String] = []
+
+    for line in lines {
+        result.append(line)
+        if line.hasSuffix(";") || line.hasSuffix("{") || line.hasSuffix("}") {
+            if rng.chance(0.12) {
+                let varName = "_nop\(abs(rng.nextInt(99999)))"
+                result.append("        let \(varName): Void = ()")
+            }
+        }
+    }
+
+    return result.joined(separator: "\n")
 }

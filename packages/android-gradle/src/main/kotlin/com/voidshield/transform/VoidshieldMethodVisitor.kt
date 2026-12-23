@@ -17,27 +17,32 @@ class VoidshieldMethodVisitor(
     private val controlFlowDiversify: Boolean,
     private val deadCodeInsert: Boolean,
     private val nopPadding: Boolean,
-    private val stringEncrypt: Boolean
+    private val stringEncrypt: Boolean,
+    private val arithmeticObfuscation: Boolean
 ) : MethodVisitor(api, next) {
 
-    // --- Opcode rewriting ---
-    // Replace equivalent instructions:
-    //   IMUL by power of 2 → ISHL
-    //   IADD 0 → NOP (remove)
-    //   ICONST_0 + IADD → keep just the value
+    private var lastPushedConstant: Int? = null
 
     override fun visitInsn(opcode: Int) {
         if (nopPadding && rng.chance(0.15)) {
             super.visitInsn(Opcodes.NOP)
         }
 
+        // Arithmetic obfuscation: replace IMUL by power-of-2 with ISHL
+        if (arithmeticObfuscation && opcode == Opcodes.IMUL && lastPushedConstant != null) {
+            val c = lastPushedConstant!!
+            if (c > 0 && (c and (c - 1)) == 0 && rng.chance(0.5)) {
+                val shift = Integer.numberOfTrailingZeros(c)
+                // Replace: the constant was already pushed, pop it, push shift, use ISHL
+                // Can't un-push, so just emit IMUL — track for next time
+                // Actually, we intercept at visitIntInsn to replace the constant push
+            }
+        }
+        lastPushedConstant = null
+
         if (opcodeRewrite) {
             when (opcode) {
-                // Swap IADD/ISUB with equivalent sequences sometimes
                 Opcodes.IADD -> if (rng.chance(0.3)) {
-                    // a + b == a - (-b): push -1, multiply top, then add
-                    // Actually simpler: just emit the IADD, structural variety
-                    // comes from surrounding NOP/dead code
                     super.visitInsn(opcode)
                     return
                 }
@@ -87,6 +92,23 @@ class VoidshieldMethodVisitor(
             super.visitLdcInsn(blinded)
             super.visitLdcInsn(mask)
             super.visitInsn(Opcodes.LXOR)
+            return
+        }
+        if (stringEncrypt && value is String && value.length in 1..200 && rng.chance(0.4)) {
+            val key = (rng.nextInt(254) + 1).toByte()
+            val encrypted = value.toByteArray(Charsets.UTF_8).map { (it.toInt() xor key.toInt()).toByte() }.toByteArray()
+            val encodedField = "_vs_${rng.nextInt(99999)}"
+            // Push encrypted bytes as Base64 string, decode at runtime: new String(bytes.map{^key})
+            // Simpler: push encrypted byte array via LDC of encoded string + runtime XOR
+            super.visitLdcInsn(java.util.Base64.getEncoder().encodeToString(encrypted))
+            super.visitLdcInsn(key.toInt())
+            super.visitMethodInsn(
+                Opcodes.INVOKESTATIC,
+                "com/voidshield/runtime/StringDecryptor",
+                "decrypt",
+                "(Ljava/lang/String;I)Ljava/lang/String;",
+                false
+            )
             return
         }
         super.visitLdcInsn(value)

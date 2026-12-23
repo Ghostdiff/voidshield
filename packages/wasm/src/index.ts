@@ -1,5 +1,6 @@
 export { parseModule, serializeModule, type WasmModule, type WasmSection } from "./wasm-parser.js";
 export { transformModule, type WasmPipeline, DEFAULT_PIPELINE } from "./wasm-transform.js";
+export { WasmRuntime, type WasmRuntimeOptions, type ThreatReport, type ThreatLevel, encryptDataSection, decryptDataSection } from "./runtime.js";
 import { parseModule, serializeModule } from "./wasm-parser.js";
 import { transformModule, type WasmPipeline, DEFAULT_PIPELINE } from "./wasm-transform.js";
 import { createHash, randomBytes } from "node:crypto";
