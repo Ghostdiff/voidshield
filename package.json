@@ -1,0 +1,17 @@
+{
+  "name": "voidshield-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/core",
+    "packages/runtime",
+    "packages/cli"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces",
+    "lint": "npm run lint --workspaces"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
