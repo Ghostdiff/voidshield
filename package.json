@@ -5,7 +5,8 @@
     "packages/core",
     "packages/runtime",
     "packages/cli",
-    "packages/vite"
+    "packages/vite",
+    "packages/wasm"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
