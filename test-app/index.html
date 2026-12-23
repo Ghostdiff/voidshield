@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voidshield Test App</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: system-ui; background: #0a0a0a; color: #e0e0e0; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .app { max-width: 480px; width: 100%; padding: 2rem; }
+    h1 { font-size: 1.5rem; margin-bottom: 1.5rem; color: #fff; }
+    .calc { background: #1a1a2e; border-radius: 12px; padding: 1.5rem; }
+    .display { background: #0f0f23; border-radius: 8px; padding: 1rem; text-align: right; font-size: 2rem; font-family: monospace; color: #00ff88; margin-bottom: 1rem; min-height: 3.5rem; word-break: break-all; }
+    .buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    button { padding: 1rem; font-size: 1.2rem; border: none; border-radius: 8px; cursor: pointer; background: #16213e; color: #e0e0e0; transition: background 0.15s; }
+    button:hover { background: #1a3a5c; }
+    button.op { background: #e94560; color: #fff; }
+    button.op:hover { background: #ff6b81; }
+    button.eq { background: #00ff88; color: #0a0a0a; font-weight: bold; }
+    button.eq:hover { background: #33ffaa; }
+    .log { margin-top: 1.5rem; font-size: 0.85rem; color: #888; }
+    .log div { padding: 0.25rem 0; border-bottom: 1px solid #1a1a2e; }
+    #status { margin-top: 1rem; padding: 0.75rem; border-radius: 8px; background: #1a2e1a; color: #00ff88; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Calculator — Protected by Voidshield</h1>
+    <div class="calc">
+      <div class="display" id="display">0</div>
+      <div class="buttons">
+        <button onclick="calc.clear()">C</button>
+        <button onclick="calc.backspace()">←</button>
+        <button class="op" onclick="calc.op('%')">%</button>
+        <button class="op" onclick="calc.op('/')">÷</button>
+        <button onclick="calc.digit('7')">7</button>
+        <button onclick="calc.digit('8')">8</button>
+        <button onclick="calc.digit('9')">9</button>
+        <button class="op" onclick="calc.op('*')">×</button>
+        <button onclick="calc.digit('4')">4</button>
+        <button onclick="calc.digit('5')">5</button>
+        <button onclick="calc.digit('6')">6</button>
+        <button class="op" onclick="calc.op('-')">−</button>
+        <button onclick="calc.digit('1')">1</button>
+        <button onclick="calc.digit('2')">2</button>
+        <button onclick="calc.digit('3')">3</button>
+        <button class="op" onclick="calc.op('+')">+</button>
+        <button onclick="calc.digit('0')" style="grid-column: span 2;">0</button>
+        <button onclick="calc.decimal()">.</button>
+        <button class="eq" onclick="calc.equals()">=</button>
+      </div>
+    </div>
+    <div id="status"></div>
+    <div class="log" id="log"></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
