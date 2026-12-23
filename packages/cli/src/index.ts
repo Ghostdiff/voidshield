@@ -13,6 +13,11 @@ const { values, positionals } = parseArgs({
     help: { type: "boolean", short: "h", default: false },
     version: { type: "boolean", short: "v", default: false },
     init: { type: "boolean", default: false },
+    apktool: { type: "string" },
+    "build-tools": { type: "string" },
+    keystore: { type: "string" },
+    "ks-pass": { type: "string" },
+    "key-alias": { type: "string" },
   },
   allowPositionals: true,
   strict: true,
@@ -52,15 +57,28 @@ voidshield — self-mutating code protection
 
 Usage:
   voidshield protect <file.ts|file.js> [options]
-  voidshield <file.ts|file.js> [options]
+  voidshield protect-apk <file.apk> [options]
+  voidshield <file> [options]
 
 Commands:
-  protect    Generate encrypted, polymorphic variants of a source file
+  protect      Protect a JS/TS file with polymorphic variants
+  protect-apk  Protect an Android APK with smali-level transforms
 
-Options:
+JS/TS Options:
   -o, --output <dir>       Output directory (default: voidshield-out)
   -n, --variants <count>   Number of variants to generate (default: 5)
   -f, --fingerprint <id>   Distribution ID for per-user fingerprinting
+
+APK Options:
+  -o, --output <dir>       Output directory (default: voidshield-out)
+  -n, --variants <count>   Number of APK variants (default: 3)
+  --apktool <path>         Path to apktool (default: apktool on PATH)
+  --build-tools <path>     Android SDK build-tools dir (for zipalign/apksigner)
+  --keystore <path>        Keystore for signing
+  --ks-pass <pass>         Keystore password
+  --key-alias <alias>      Key alias
+
+General:
   --init                   Create voidshield.config.json with defaults
   -h, --help               Show this help
   -v, --version            Show version
@@ -72,12 +90,28 @@ Config:
   process.exit(0);
 }
 
-// Load config file, then override with CLI flags
 const config = await loadConfig(process.cwd());
-
 const command = positionals[0];
 
-if (command === "protect") {
+if (command === "protect-apk") {
+  const inputApk = positionals[1];
+  if (!inputApk) {
+    console.error("Error: no APK file specified\n  Usage: voidshield protect-apk <file.apk>");
+    process.exit(1);
+  }
+
+  const { protectApk } = await import("@voidshield/android");
+  await protectApk({
+    inputApk,
+    outputDir: values.output ?? config.output,
+    variantCount: values.variants ? parseInt(values.variants, 10) : 3,
+    apktoolPath: values.apktool,
+    buildToolsPath: values["build-tools"],
+    keystorePath: values.keystore,
+    keystorePass: values["ks-pass"],
+    keyAlias: values["key-alias"],
+  });
+} else if (command === "protect") {
   const inputFile = positionals[1];
   if (!inputFile) {
     console.error("Error: no input file specified\n  Usage: voidshield protect <file>");
@@ -93,12 +127,28 @@ if (command === "protect") {
     keychain: config.keychain,
   });
 } else {
-  await protect({
-    inputFile: command!,
-    outputDir: values.output ?? config.output,
-    variantCount: values.variants ? parseInt(values.variants, 10) : config.variants,
-    distributionId: values.fingerprint ?? config.fingerprint,
-    pipeline: config.pipeline,
-    keychain: config.keychain,
-  });
+  // Auto-detect: .apk → protect-apk, otherwise → protect
+  const file = command!;
+  if (file.endsWith(".apk")) {
+    const { protectApk } = await import("@voidshield/android");
+    await protectApk({
+      inputApk: file,
+      outputDir: values.output ?? config.output,
+      variantCount: values.variants ? parseInt(values.variants, 10) : 3,
+      apktoolPath: values.apktool,
+      buildToolsPath: values["build-tools"],
+      keystorePath: values.keystore,
+      keystorePass: values["ks-pass"],
+      keyAlias: values["key-alias"],
+    });
+  } else {
+    await protect({
+      inputFile: file,
+      outputDir: values.output ?? config.output,
+      variantCount: values.variants ? parseInt(values.variants, 10) : config.variants,
+      distributionId: values.fingerprint ?? config.fingerprint,
+      pipeline: config.pipeline,
+      keychain: config.keychain,
+    });
+  }
 }

@@ -4,7 +4,8 @@
   "workspaces": [
     "packages/core",
     "packages/runtime",
-    "packages/cli"
+    "packages/cli",
+    "packages/android"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
