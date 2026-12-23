@@ -5,7 +5,6 @@
     "packages/core",
     "packages/runtime",
     "packages/cli",
-    "packages/android",
     "packages/vite"
   ],
   "scripts": {
