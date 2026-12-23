@@ -136,10 +136,14 @@ function blindConstant(node: AstNode, rng: () => number): AstNode {
   const blinded = (val ^ mask) >>> 0;
 
   return synth({
-    type: "BinaryExpression",
-    operator: "^",
-    left: synth({ type: "NumericLiteral", value: blinded, span: node.span }),
-    right: synth({ type: "NumericLiteral", value: mask, span: node.span }),
+    type: "ParenthesisExpression",
+    expression: synth({
+      type: "BinaryExpression",
+      operator: "^",
+      left: synth({ type: "NumericLiteral", value: blinded, span: node.span }),
+      right: synth({ type: "NumericLiteral", value: mask, span: node.span }),
+      span: node.span,
+    }),
     span: node.span,
   });
 }
@@ -288,13 +292,15 @@ function encryptStringLiteral(node: AstNode, rng: () => number): AstNode {
       span: node.span,
     }),
     arguments: [{
-      spread: synth({
+      spread: node.span,
+      expression: synth({
         type: "CallExpression",
         callee: synth({
           type: "MemberExpression",
           object: synth({
             type: "ArrayExpression",
             elements: encrypted.map((b) => ({
+              spread: null,
               expression: synth({ type: "NumericLiteral", value: b, span: node.span }),
             })),
             span: node.span,
@@ -304,6 +310,7 @@ function encryptStringLiteral(node: AstNode, rng: () => number): AstNode {
           span: node.span,
         }),
         arguments: [{
+          spread: null,
           expression: synth({
             type: "ArrowFunctionExpression",
             params: [synth({ type: "Identifier", value: "_c", optional: false, span: node.span })],
