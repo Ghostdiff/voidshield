@@ -5,7 +5,8 @@
     "packages/core",
     "packages/runtime",
     "packages/cli",
-    "packages/android"
+    "packages/android",
+    "packages/vite"
   ],
   "scripts": {
     "build": "npm run build --workspaces",

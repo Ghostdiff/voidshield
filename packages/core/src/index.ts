@@ -1,3 +1,4 @@
+export { transformSource, type TransformOptions, type TransformResult } from "./transform.js";
 export { generateVariants, type VariantOptions } from "./variants/generate.js";
 export {
   deriveKeyChain,
@@ -7,6 +8,7 @@ export {
 } from "./keychain/derive.js";
 export {
   applyTransforms,
+  DEFAULT_PIPELINE,
   type TransformPipeline,
 } from "./variants/transforms.js";
 export {
