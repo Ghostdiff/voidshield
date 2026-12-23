@@ -113,13 +113,16 @@ class TripwireMonitor {
     }
 
     private fun detectDebugger(): Boolean = try {
-        android.os.Debug.isDebuggerConnected()
+        val debugClass = Class.forName("android.os.Debug")
+        val method = debugClass.getMethod("isDebuggerConnected")
+        method.invoke(null) as Boolean
     } catch (_: Throwable) { false }
 
     private fun detectEmulator(): Boolean = try {
-        val brand = android.os.Build.BRAND
-        val model = android.os.Build.MODEL
-        val product = android.os.Build.PRODUCT
+        val buildClass = Class.forName("android.os.Build")
+        val brand = buildClass.getField("BRAND").get(null) as String
+        val model = buildClass.getField("MODEL").get(null) as String
+        val product = buildClass.getField("PRODUCT").get(null) as String
         brand.startsWith("generic") || model.contains("Emulator") ||
             product.contains("sdk") || product.contains("emulator")
     } catch (_: Throwable) { false }

@@ -76,7 +76,9 @@ class TransformTest {
             controlFlowDiversify = allTransforms,
             deadCodeInsert = allTransforms,
             nopPadding = allTransforms,
-            stringEncrypt = false
+            stringEncrypt = false,
+            arithmeticObfuscation = allTransforms,
+            antiDebug = false
         )
         reader.accept(visitor, 0)
         return writer.toByteArray()
@@ -175,7 +177,8 @@ class TransformTest {
         val visitor = VoidshieldClassVisitor(
             api = Opcodes.ASM9, next = writer, seed = "blind-test".toByteArray(),
             opcodeRewrite = false, constantBlinding = true, controlFlowDiversify = false,
-            deadCodeInsert = false, nopPadding = false, stringEncrypt = false
+            deadCodeInsert = false, nopPadding = false, stringEncrypt = false,
+            arithmeticObfuscation = false, antiDebug = false
         )
         reader.accept(visitor, 0)
         val transformed = writer.toByteArray()
@@ -194,7 +197,8 @@ class TransformTest {
         val visitor = VoidshieldClassVisitor(
             api = Opcodes.ASM9, next = writer, seed = "dead-code-test".toByteArray(),
             opcodeRewrite = false, constantBlinding = false, controlFlowDiversify = false,
-            deadCodeInsert = true, nopPadding = false, stringEncrypt = false
+            deadCodeInsert = true, nopPadding = false, stringEncrypt = false,
+            arithmeticObfuscation = false, antiDebug = false
         )
         reader.accept(visitor, 0)
         val transformed = writer.toByteArray()
@@ -215,7 +219,8 @@ class TransformTest {
             val visitor = VoidshieldClassVisitor(
                 api = Opcodes.ASM9, next = writer, seed = "nop-test-$i".toByteArray(),
                 opcodeRewrite = false, constantBlinding = false, controlFlowDiversify = false,
-                deadCodeInsert = false, nopPadding = true, stringEncrypt = false
+                deadCodeInsert = false, nopPadding = true, stringEncrypt = false,
+                arithmeticObfuscation = false, antiDebug = false
             )
             reader.accept(visitor, 0)
             val disasm = disassemble(writer.toByteArray())
@@ -228,6 +233,62 @@ class TransformTest {
     }
 
     @Test
+    fun `string encryption produces working bytecode`() {
+        // Create a class with a method that returns a string
+        val cw = ClassWriter(ClassWriter.COMPUTE_FRAMES or ClassWriter.COMPUTE_MAXS)
+        cw.visit(Opcodes.V21, Opcodes.ACC_PUBLIC, "com/example/Greeter", null, "java/lang/Object", null)
+
+        val init = cw.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null)
+        init.visitCode()
+        init.visitVarInsn(Opcodes.ALOAD, 0)
+        init.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false)
+        init.visitInsn(Opcodes.RETURN)
+        init.visitMaxs(1, 1)
+        init.visitEnd()
+
+        val greet = cw.visitMethod(Opcodes.ACC_PUBLIC, "greet", "()Ljava/lang/String;", null, null)
+        greet.visitCode()
+        greet.visitLdcInsn("hello")
+        greet.visitInsn(Opcodes.ARETURN)
+        greet.visitMaxs(1, 1)
+        greet.visitEnd()
+        cw.visitEnd()
+
+        // Try multiple seeds until one triggers encryption
+        var found = false
+        for (i in 0..20) {
+            val reader = ClassReader(cw.toByteArray())
+            val writer = ClassWriter(ClassWriter.COMPUTE_FRAMES or ClassWriter.COMPUTE_MAXS)
+            val visitor = VoidshieldClassVisitor(
+                api = Opcodes.ASM9, next = writer, seed = "str-test-$i".toByteArray(),
+                opcodeRewrite = false, constantBlinding = false, controlFlowDiversify = false,
+                deadCodeInsert = false, nopPadding = false, stringEncrypt = true,
+                arithmeticObfuscation = false, antiDebug = false
+            )
+            reader.accept(visitor, 0)
+            val transformed = writer.toByteArray()
+            val disasm = disassemble(transformed)
+
+            if (disasm.contains("NEWARRAY T_BYTE")) {
+                found = true
+                // Verify the class loads and returns "hello"
+                val loader = object : ClassLoader() {
+                    fun define(bytes: ByteArray): Class<*> {
+                        return defineClass("com.example.Greeter", bytes, 0, bytes.size)
+                    }
+                }
+                val clazz = loader.define(transformed)
+                val instance = clazz.getDeclaredConstructor().newInstance()
+                val greetMethod = clazz.getMethod("greet")
+                val result = greetMethod.invoke(instance)
+                assertTrue(result == "hello", "Encrypted string should decrypt to 'hello' but got '$result'")
+                break
+            }
+        }
+        assertTrue(found, "String encryption should trigger at least once")
+    }
+
+    @Test
     fun `control flow diversification inverts branches`() {
         val original = createTestClass()
         val reader = ClassReader(original)
@@ -235,7 +296,8 @@ class TransformTest {
         val visitor = VoidshieldClassVisitor(
             api = Opcodes.ASM9, next = writer, seed = "cf-test".toByteArray(),
             opcodeRewrite = false, constantBlinding = false, controlFlowDiversify = true,
-            deadCodeInsert = false, nopPadding = false, stringEncrypt = false
+            deadCodeInsert = false, nopPadding = false, stringEncrypt = false,
+            arithmeticObfuscation = false, antiDebug = false
         )
         reader.accept(visitor, 0)
         val transformed = writer.toByteArray()

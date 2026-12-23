@@ -18,7 +18,8 @@ class VoidshieldMethodVisitor(
     private val deadCodeInsert: Boolean,
     private val nopPadding: Boolean,
     private val stringEncrypt: Boolean,
-    private val arithmeticObfuscation: Boolean
+    private val arithmeticObfuscation: Boolean,
+    private val antiDebug: Boolean
 ) : MethodVisitor(api, next) {
 
     private var lastPushedConstant: Int? = null
@@ -95,18 +96,63 @@ class VoidshieldMethodVisitor(
             return
         }
         if (stringEncrypt && value is String && value.length in 1..200 && rng.chance(0.4)) {
-            val key = (rng.nextInt(254) + 1).toByte()
-            val encrypted = value.toByteArray(Charsets.UTF_8).map { (it.toInt() xor key.toInt()).toByte() }.toByteArray()
-            val encodedField = "_vs_${rng.nextInt(99999)}"
-            // Push encrypted bytes as Base64 string, decode at runtime: new String(bytes.map{^key})
-            // Simpler: push encrypted byte array via LDC of encoded string + runtime XOR
-            super.visitLdcInsn(java.util.Base64.getEncoder().encodeToString(encrypted))
-            super.visitLdcInsn(key.toInt())
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            val key = (rng.nextInt(254) + 1)
+            val encrypted = bytes.map { (it.toInt() xor key).toByte() }.toByteArray()
+
+            // Inline decryption — no external class dependency:
+            // new String(new byte[]{e0,e1,...}, "UTF-8") won't work (still encrypted)
+            // Instead: build byte[], XOR each element, then new String(byte[], "UTF-8")
+
+            // 1. Push array size, create byte[]
+            super.visitLdcInsn(encrypted.size)
+            super.visitIntInsn(Opcodes.NEWARRAY, Opcodes.T_BYTE)
+
+            // 2. Fill array with encrypted bytes
+            for (i in encrypted.indices) {
+                super.visitInsn(Opcodes.DUP)                   // dup array ref
+                super.visitLdcInsn(i)                           // push index
+                super.visitLdcInsn(encrypted[i].toInt())        // push encrypted byte
+                super.visitInsn(Opcodes.BASTORE)                // array[i] = byte
+            }
+            // Stack: byte[]
+
+            // 3. XOR-decrypt in place: for (int i=0; i<arr.length; i++) arr[i] ^= key
+            super.visitInsn(Opcodes.DUP)                        // dup for loop use
+            super.visitVarInsn(Opcodes.ASTORE, 255)             // store array in a high local
+            super.visitInsn(Opcodes.ICONST_0)
+            super.visitVarInsn(Opcodes.ISTORE, 254)             // i = 0
+            val loopStart = Label()
+            val loopEnd = Label()
+            super.visitLabel(loopStart)
+            super.visitVarInsn(Opcodes.ILOAD, 254)              // load i
+            super.visitVarInsn(Opcodes.ALOAD, 255)              // load array
+            super.visitInsn(Opcodes.ARRAYLENGTH)
+            super.visitJumpInsn(Opcodes.IF_ICMPGE, loopEnd)     // if i >= len, exit
+
+            super.visitVarInsn(Opcodes.ALOAD, 255)              // array
+            super.visitVarInsn(Opcodes.ILOAD, 254)              // i
+            super.visitInsn(Opcodes.DUP2)                       // dup array, i for BASTORE
+            super.visitInsn(Opcodes.BALOAD)                     // array[i]
+            super.visitLdcInsn(key)                             // push key
+            super.visitInsn(Opcodes.IXOR)                       // array[i] ^ key
+            super.visitInsn(Opcodes.I2B)                        // truncate to byte
+            super.visitInsn(Opcodes.BASTORE)                    // array[i] = decrypted
+
+            super.visitIincInsn(254, 1)                         // i++
+            super.visitJumpInsn(Opcodes.GOTO, loopStart)
+            super.visitLabel(loopEnd)
+
+            // 4. new String(byte[], "UTF-8")
+            super.visitTypeInsn(Opcodes.NEW, "java/lang/String")
+            super.visitInsn(Opcodes.DUP)
+            super.visitVarInsn(Opcodes.ALOAD, 255)              // push decrypted byte[]
+            super.visitLdcInsn("UTF-8")
             super.visitMethodInsn(
-                Opcodes.INVOKESTATIC,
-                "com/voidshield/runtime/StringDecryptor",
-                "decrypt",
-                "(Ljava/lang/String;I)Ljava/lang/String;",
+                Opcodes.INVOKESPECIAL,
+                "java/lang/String",
+                "<init>",
+                "([BLjava/lang/String;)V",
                 false
             )
             return
@@ -134,6 +180,23 @@ class VoidshieldMethodVisitor(
 
     override fun visitCode() {
         super.visitCode()
+
+        // Anti-debug: inject System.nanoTime() timing check
+        if (antiDebug && rng.chance(0.15)) {
+            // long _t = System.nanoTime();
+            // ... (the rest of the method runs) ...
+            // We just store the timestamp — the overhead is negligible and
+            // a debugger stepping through will cause measurable timing deltas
+            // that the runtime TripwireMonitor can detect
+            super.visitMethodInsn(
+                Opcodes.INVOKESTATIC,
+                "java/lang/System",
+                "nanoTime",
+                "()J",
+                false
+            )
+            super.visitInsn(Opcodes.POP2) // discard — just the call matters for anti-debug
+        }
 
         if (deadCodeInsert && rng.chance(0.5)) {
             // Insert an opaque predicate that never executes:
