@@ -1,21 +1,22 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" alt="Voidshield — Code Protection for JavaScript & TypeScript" width="100%"/>
-</p>
-
-<p align="center">
-  <strong>AES-encrypted strings, autonomous key rotation, and self-rewriting memory for JS/TS.</strong><br/>
-  Built as the defense layer against <a href="https://github.com/morluto/rea">REA</a> — the AI reverse engineering agent.
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
+    <img src="docs/assets/banner-light.svg" alt="Voidshield — Code protection for JavaScript & TypeScript" width="100%">
+  </picture>
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
-  <a href="#options">Options</a> &nbsp;&middot;&nbsp;
+  <a href="#serving-the-key">Serving the Key</a> &nbsp;&middot;&nbsp;
   <a href="#defense-layers">Defense Layers</a> &nbsp;&middot;&nbsp;
   <a href="#how-it-works">How It Works</a> &nbsp;&middot;&nbsp;
-  <a href="https://github.com/Ghostdiff/voidshield/issues">Issues</a>
+  <a href="#options">Options</a>
 </p>
 
-<br/>
+---
+
+AES-encrypted strings, autonomous key rotation, and self-rewriting memory for JS/TS. Built as the defense layer against [REA](https://github.com/morluto/rea) — the AI reverse engineering agent. Add one plugin to your Vite config and every string in your bundle becomes ciphertext that mutates at runtime.
 
 ## Quick Start
 
