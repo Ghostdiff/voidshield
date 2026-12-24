@@ -10,6 +10,8 @@ export interface VoidshieldOptions {
   seed?: string;
   pipeline?: Partial<TransformPipeline>;
   serverKeyEndpoint?: string;
+  /** Per-user fingerprint ID — makes every copy structurally unique and traceable if leaked */
+  fingerprintId?: string;
 }
 
 const DEFAULT_EXCLUDE = [
@@ -26,9 +28,14 @@ export default function voidshield(options: VoidshieldOptions = {}): Plugin {
   const excludePatterns = [...DEFAULT_EXCLUDE, ...(options.exclude ?? [])];
   const includePatterns = options.include ?? [];
 
-  const buildSeed = options.seed
+  // Per-user fingerprint: mix fingerprintId into the seed so every copy
+  // has structurally unique variable names, control flow, dead code choices
+  const baseSeed = options.seed
     ? createHash("sha256").update(options.seed).digest()
     : randomBytes(32);
+  const buildSeed = options.fingerprintId
+    ? createHash("sha256").update(baseSeed).update("fp:" + options.fingerprintId).digest()
+    : baseSeed;
 
   const pipeline: TransformPipeline = {
     expressionRewrite: true,

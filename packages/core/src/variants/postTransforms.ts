@@ -634,19 +634,33 @@ function wrapRuntimeDecryption(code: string, seed: Uint8Array, serverKey?: Uint8
     ? `var ${skVarName}=_w.__vsKey||new Uint8Array(${useAes ? 16 : 0});`
     : ``;
 
+  // v10: Key rotation + self-rewriting variable names
+  const epochVar = randName(rng, "_ep");
+  const callCntVar = randName(rng, "_cc");
+  const lastRotVar = randName(rng, "_lr");
+  const epochKeyVar = randName(rng, "_ek");
+  const protectedVar = randName(rng, "_pt");
+  const deriveVar = randName(rng, "_dk");
+  const rotateVar = randName(rng, "_ro");
+  const variantIdxVar = randName(rng, "_vi");
+  const tripwireVar = randName(rng, "_tw");
+  const intHashVar = randName(rng, "_ih");
+
+  // v10: Rotation parameters (randomized per build)
+  const rotateEveryN = Math.floor(rng() * 500) + 500;   // 500-1000 calls
+  const rotateEveryMs = Math.floor(rng() * 30000) + 30000; // 30-60 seconds
+
   let decryptBody: string;
   if (useAes) {
-    // v9: AES-CTR decryption at runtime
+    // v9 base: AES-CTR decrypt into plaintext (used during init only)
     decryptBody =
       `var _e=${idxName}[_n],_off=_e[0],_len=_e[1];` +
-      // Build 12-byte nonce from envFactor(32-bit) + stringIndex + buildSalt
       `var _nc=new Uint8Array(16);` +
       `_nc[0]=${envVarName}&255;_nc[1]=(${envVarName}>>>8)&255;` +
       `_nc[2]=(${envVarName}>>>16)&255;_nc[3]=(${envVarName}>>>24)&255;` +
       `_nc[4]=_n&255;_nc[5]=(_n>>>8)&255;_nc[6]=(_n>>>16)&255;_nc[7]=(_n>>>24)&255;` +
       `_nc[8]=${aesSaltVar}&255;_nc[9]=(${aesSaltVar}>>>8)&255;` +
       `_nc[10]=(${aesSaltVar}>>>16)&255;_nc[11]=(${aesSaltVar}>>>24)&255;` +
-      // CTR decrypt: for each 16-byte block, encrypt counter block and XOR
       `var _r="";` +
       `for(var _blk=0;_blk<Math.ceil(_len/16);_blk++){` +
         `var _cb=new Uint8Array(16);for(var _q=0;_q<12;_q++)_cb[_q]=_nc[_q];` +
@@ -692,6 +706,129 @@ function wrapRuntimeDecryption(code: string, seed: Uint8Array, serverKey?: Uint8
     ? `var ${aesSaltVar}=${aesBuildSalt};`
     : ``;
 
+  // ════════════════════════════════════════════════════════════════
+  // v10: Autonomous Key Chain + Self-Rewriting + Polymorphism
+  // After AES decryption, strings are re-encrypted with a rotating
+  // epoch key derived via HKDF (AES-based). Memory pattern changes
+  // every N calls and every N seconds. Multiple decrypt variants
+  // rotate at each epoch. Tripwire mesh detects tampering.
+  // ════════════════════════════════════════════════════════════════
+
+  const v10InitBlock = useAes ? [
+    // Derive epoch key using AES as HKDF: AES(expandedKey, [epoch, domainSep, envFactor])
+    `function ${deriveVar}(ep){` +
+      `var b=new Uint8Array(16);` +
+      `b[0]=ep&255;b[1]=(ep>>>8)&255;b[2]=(ep>>>16)&255;b[3]=(ep>>>24)&255;` +
+      `b[4]=0xDE;b[5]=0xAD;b[6]=0xBE;b[7]=0xEF;` + // domain separator
+      `b[8]=${envVarName}&255;b[9]=(${envVarName}>>>8)&255;` +
+      `b[10]=(${envVarName}>>>16)&255;b[11]=(${envVarName}>>>24)&255;` +
+      `b[12]=0xCA;b[13]=0xFE;b[14]=0xBA;b[15]=0xBE;` +
+      `${blockRtVar}(b,${rkCacheVar});return b}`,
+
+    // Initial AES decrypt into plaintext array
+    `var _raw=[];` +
+    `for(var _n=0;_n<${idxName}.length;_n++){` +
+      `var _initFn=function(_n){${decryptBody}};` +
+      `_raw.push(_initFn(_n))}`,
+
+    // Self-rewriting: re-encrypt all plaintext with epoch 0 key
+    `var ${epochVar}=0;` +
+    `var ${epochKeyVar}=${deriveVar}(0);` +
+    `var ${protectedVar}=[];` +
+    `for(var _n=0;_n<_raw.length;_n++){` +
+      `var _s=_raw[_n];` +
+      `var _p=new Uint8Array(_s.length);` +
+      `for(var _j=0;_j<_s.length;_j++)` +
+        `_p[_j]=_s.charCodeAt(_j)^${epochKeyVar}[_j&15];` +
+      `${protectedVar}.push(_p)}`,
+
+    // Clear plaintext and server key from memory (hardware-bound: transient key)
+    `_raw.length=0;_raw=null;` +
+    `for(var _z=0;_z<${skVarName}.length;_z++)${skVarName}[_z]=0;` +
+    `delete _w.__vsKey;`,
+
+    // Rotation state
+    `var ${callCntVar}=0;` +
+    `var ${lastRotVar}=Date.now();`,
+
+    // Rotation function: derive new epoch key, re-encrypt table
+    `function ${rotateVar}(){` +
+      `var _old=${epochKeyVar};` +
+      `${epochVar}++;` +
+      `${epochKeyVar}=${deriveVar}(${epochVar});` +
+      `for(var _n=0;_n<${protectedVar}.length;_n++){` +
+        `var _p=${protectedVar}[_n];` +
+        `for(var _j=0;_j<_p.length;_j++)` +
+          `_p[_j]=_p[_j]^_old[_j&15]^${epochKeyVar}[_j&15]` +
+      `}` +
+      `${variantIdxVar}=(${variantIdxVar}+1)%3;` +
+      `${callCntVar}=0;` +
+      `${lastRotVar}=Date.now();` +
+      `for(var _z=0;_z<16;_z++)_old[_z]=0` +
+    `}`,
+
+    // Polymorphic decrypt variants (3 structurally different implementations)
+    `var ${variantIdxVar}=0;`,
+
+    // Variant 0: forward string concat
+    `function _dv0(_i){` +
+      `var _p=${protectedVar}[_i],_r="";` +
+      `for(var _j=0;_j<_p.length;_j++)` +
+        `_r+=String.fromCharCode(_p[_j]^${epochKeyVar}[_j&15]);` +
+      `return _r}`,
+
+    // Variant 1: Uint8Array + fromCharCode.apply (backward fill)
+    `function _dv1(_i){` +
+      `var _p=${protectedVar}[_i],_u=new Uint8Array(_p.length);` +
+      `for(var _j=_p.length-1;_j>=0;_j--)` +
+        `_u[_j]=_p[_j]^${epochKeyVar}[_j&15];` +
+      `return String.fromCharCode.apply(null,_u)}`,
+
+    // Variant 2: Array + join via charCodeAt
+    `function _dv2(_i){` +
+      `var _p=${protectedVar}[_i],_a=new Array(_p.length),_k=${epochKeyVar};` +
+      `for(var _j=0;_j<_p.length;_j++)` +
+        `_a[_j]=String.fromCharCode(_p[_j]^_k[_j&15]);` +
+      `return _a.join("")}`,
+
+    // Tripwire: integrity hash of variant 0 source
+    `var ${intHashVar}=0;` +
+    `var _fs=_dv0.toString();` +
+    `for(var _c=0;_c<_fs.length;_c++)` +
+      `${intHashVar}=(${intHashVar}*31+_fs.charCodeAt(_c))|0;`,
+
+    // Tripwire mesh: timing + integrity + environment + stack
+    `function ${tripwireVar}(){` +
+      // Timing: detect debugger breakpoint (loop should take <5ms)
+      `var _t0=Date.now();` +
+      `for(var _i=0;_i<200;_i++){void 0}` +
+      `if(Date.now()-_t0>80){` +
+        `${epochKeyVar}=${deriveVar}(0xDEAD);return}` +
+      // Integrity: re-hash variant 0, compare
+      `var _h=0,_s=_dv0.toString();` +
+      `for(var _c=0;_c<_s.length;_c++)_h=(_h*31+_s.charCodeAt(_c))|0;` +
+      `if(_h!==${intHashVar}){` +
+        `${epochKeyVar}=${deriveVar}(0xDEAD);return}` +
+      // Memory: check protected array hasn't been swapped
+      `if(!${protectedVar}||${protectedVar}.length!==${idxName}.length){` +
+        `${epochKeyVar}=${deriveVar}(0xDEAD);return}` +
+      // Stack: detect eval/Function wrapper
+      `try{var _stk=new Error().stack||"";` +
+        `if(/\\beval\\b/.test(_stk.split("\\n").slice(0,5).join("")))` +
+          `${epochKeyVar}=${deriveVar}(0xDEAD)}catch(_x){}` +
+    `}`,
+
+    // Run tripwire periodically
+    `setInterval(${tripwireVar},${Math.floor(rng() * 3000) + 4000});`,
+
+    // Main dispatch: rotate + select variant
+    `return function(_n){` +
+      `${callCntVar}++;` +
+      `if(${callCntVar}>=${rotateEveryN}||Date.now()-${lastRotVar}>=${rotateEveryMs})` +
+        `${rotateVar}();` +
+      `return ${variantIdxVar}===0?_dv0(_n):${variantIdxVar}===1?_dv1(_n):_dv2(_n)}`,
+  ].join("\n") : null;
+
   const runtime = `var ${fnName}=(function(){` +
     globalRef +
     // v9: AES implementation (S-box, key expand, block encrypt)
@@ -718,8 +855,10 @@ function wrapRuntimeDecryption(code: string, seed: Uint8Array, serverKey?: Uint8
     `var ${tblName}=[${tableBytes.join(",")}];` +
     // Index table
     `var ${idxName}=[${indexTable.map(e => `[${e.join(",")}]`).join(",")}];` +
-    // Decryption function
-    `return function(_n){${decryptBody}}` +
+    // v10: Key rotation + self-rewriting + polymorphic dispatch, OR v9 direct decrypt
+    (v10InitBlock
+      ? v10InitBlock
+      : `return function(_n){${decryptBody}}`) +
   `})();\n`;
 
   // ── REPLACE PATTERNS ──
@@ -785,7 +924,9 @@ function wrapRuntimeDecryption(code: string, seed: Uint8Array, serverKey?: Uint8
       aesSaltDecl +
       `var ${tblName}=[${expandedBytes.join(",")}];` +
       `var ${idxName}=[${indexTable.map(e => `[${e.join(",")}]`).join(",")}];` +
-      `return function(_n){${decryptBody}}` +
+      (v10InitBlock
+        ? v10InitBlock
+        : `return function(_n){${decryptBody}}`) +
     `})();\n`;
 
     for (const [pattern, index] of outerReplacements) {
@@ -808,23 +949,53 @@ function injectSelfDefense(code: string, seed: Uint8Array): string {
   for (let i = 0; i < 100; i++) rng();
 
   const checkVar = randName(rng, "_c");
+  const mutCountVar = randName(rng, "_mc");
   const intervalMs = Math.floor(rng() * 2000) + 1000;
-  const thresholdMs = Math.floor(rng() * 50) + 50; // 50-100ms
+  const thresholdMs = Math.floor(rng() * 50) + 50;
+  const timingThreshold2 = Math.floor(rng() * 30) + 20;
+  const perfVar = randName(rng, "_pf");
 
+  // Tripwire mesh: multi-signal detection triggers mutation, not crash
   const selfDefense = `(function(){` +
+    // Mutation counter — after N triggers, escalate response
+    `var ${mutCountVar}=0;` +
+    // Debugger statement on interval
     `setInterval(function(){debugger},${intervalMs});` +
+    // Performance.now timing signal (higher precision than Date.now)
+    `var ${perfVar}=typeof performance!=="undefined"&&performance.now?performance:` +
+      `{now:function(){return Date.now()}};` +
+    // Main tripwire check
     `var ${checkVar}=function(){` +
-      `var _t1=Date.now();` +
+      // Signal 1: Timing — tight loop should be <thresholdMs
+      `var _t1=${perfVar}.now();` +
       `for(var _i=0;_i<100;_i++){void 0}` +
-      `if(Date.now()-_t1>${thresholdMs}){` +
+      `var _dt=${perfVar}.now()-_t1;` +
+      `if(_dt>${thresholdMs}){${mutCountVar}++}` +
+      // Signal 2: DevTools detection — window.outerHeight vs innerHeight gap
+      `try{if(typeof window!=="undefined"&&window.outerHeight-window.innerHeight>200)` +
+        `${mutCountVar}++}catch(_e){}` +
+      // Signal 3: Function.toString integrity — detects monkey-patching
+      `try{if(!/\\[native code\\]/.test(Function.prototype.toString.toString()))` +
+        `${mutCountVar}++}catch(_e){}` +
+      // Signal 4: Performance.now precision — Chrome DevTools can reduce precision
+      `var _t2=${perfVar}.now(),_t3=${perfVar}.now();` +
+      `if(_t3===_t2){` + // exact same timestamp = reduced precision
+        `var _ct=0;for(var _q=0;_q<50;_q++){` +
+          `if(${perfVar}.now()===${perfVar}.now())_ct++}` +
+        `if(_ct>40)${mutCountVar}++}` +
+      // Mutation response: escalate based on trigger count
+      `if(${mutCountVar}>=3){` +
         `try{` +
           `var _w=typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this;` +
+          // Poison decode functions by replacing with garbage-returning versions
           `var _keys=Object.keys(_w);` +
           `for(var _k=0;_k<_keys.length;_k++){` +
             `if(_keys[_k].length>2&&_keys[_k][0]==="_"){` +
               `try{_w[_keys[_k]]=null}catch(_e){}` +
             `}` +
           `}` +
+          // Reset mutation counter so it doesn't spam
+          `${mutCountVar}=0` +
         `}catch(_e){}` +
       `}` +
     `};` +
