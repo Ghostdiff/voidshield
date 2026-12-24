@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0a1a"/>
+      <stop offset="50%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#0a0a1a"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#4f46e5"/>
+    </linearGradient>
+    <linearGradient id="shimmer" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c7d2fe" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.8"/>
+    </linearGradient>
+    <filter id="glowFilter">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="softGlow">
+      <feGaussianBlur stdDeviation="2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="300" fill="url(#bg)" rx="12"/>
+
+  <!-- Subtle grid pattern -->
+  <g opacity="0.04" stroke="#818cf8" stroke-width="0.5">
+    <line x1="0" y1="50" x2="1200" y2="50"/>
+    <line x1="0" y1="100" x2="1200" y2="100"/>
+    <line x1="0" y1="150" x2="1200" y2="150"/>
+    <line x1="0" y1="200" x2="1200" y2="200"/>
+    <line x1="0" y1="250" x2="1200" y2="250"/>
+    <line x1="100" y1="0" x2="100" y2="300"/>
+    <line x1="200" y1="0" x2="200" y2="300"/>
+    <line x1="300" y1="0" x2="300" y2="300"/>
+    <line x1="400" y1="0" x2="400" y2="300"/>
+    <line x1="500" y1="0" x2="500" y2="300"/>
+    <line x1="600" y1="0" x2="600" y2="300"/>
+    <line x1="700" y1="0" x2="700" y2="300"/>
+    <line x1="800" y1="0" x2="800" y2="300"/>
+    <line x1="900" y1="0" x2="900" y2="300"/>
+    <line x1="1000" y1="0" x2="1000" y2="300"/>
+    <line x1="1100" y1="0" x2="1100" y2="300"/>
+  </g>
+
+  <!-- Glow line -->
+  <rect x="0" y="148" width="1200" height="4" fill="url(#glow)"/>
+
+  <!-- Shield icon -->
+  <g transform="translate(420, 70)" filter="url(#glowFilter)">
+    <!-- Shield shape -->
+    <path d="M60 10 L110 30 L110 80 C110 120 60 150 60 150 C60 150 10 120 10 80 L10 30 Z"
+          fill="url(#shield)" opacity="0.9" stroke="#a5b4fc" stroke-width="1.5"/>
+    <!-- Void symbol inside shield -->
+    <circle cx="60" cy="75" r="25" fill="none" stroke="#c7d2fe" stroke-width="2.5" opacity="0.9"/>
+    <circle cx="60" cy="75" r="12" fill="none" stroke="#e0e7ff" stroke-width="1.5" opacity="0.7"/>
+    <circle cx="60" cy="75" r="4" fill="#e0e7ff" opacity="0.8"/>
+    <!-- Lock keyhole -->
+    <rect x="57" y="75" width="6" height="12" rx="1" fill="#e0e7ff" opacity="0.6"/>
+  </g>
+
+  <!-- Title -->
+  <text x="600" y="130" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="62" font-weight="700" fill="#e0e7ff" letter-spacing="6" filter="url(#softGlow)">VOIDSHIELD</text>
+
+  <!-- Tagline -->
+  <text x="600" y="175" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#94a3b8" letter-spacing="4">CODE PROTECTION FOR JAVASCRIPT &amp; TYPESCRIPT</text>
+
+  <!-- Decorative encrypted bytes -->
+  <text x="80" y="240" font-family="'SF Mono', 'Fira Code', monospace" font-size="11" fill="#6366f1" opacity="0.25">a7 3f c1 08 9b e2 4d f6 11 ba 55 d8 2c 70 a3 ee</text>
+  <text x="680" y="240" font-family="'SF Mono', 'Fira Code', monospace" font-size="11" fill="#6366f1" opacity="0.25">f4 19 8c b7 63 d0 25 ae 7f 42 c9 1d 86 5b e8 03</text>
+
+  <!-- Version badge -->
+  <rect x="540" y="192" width="120" height="26" rx="13" fill="#1e1b4b" stroke="#4f46e5" stroke-width="1"/>
+  <text x="600" y="210" text-anchor="middle" font-family="'SF Mono', 'Fira Code', monospace" font-size="12" fill="#a5b4fc">AES-128-CTR</text>
+
+  <!-- Bottom border glow -->
+  <rect x="200" y="290" width="800" height="2" rx="1" fill="url(#glow)"/>
+</svg>
