@@ -1,93 +1,151 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" fill="none">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0a0a1a"/>
-      <stop offset="50%" stop-color="#0d1117"/>
-      <stop offset="100%" stop-color="#0a0a1a"/>
+      <stop offset="0%" stop-color="#06060f"/>
+      <stop offset="40%" stop-color="#0b0d1a"/>
+      <stop offset="100%" stop-color="#06060f"/>
     </linearGradient>
-    <linearGradient id="glow" x1="0%" y1="0%" x2="100%" y2="0%">
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#6366f1" stop-opacity="0"/>
-      <stop offset="50%" stop-color="#6366f1" stop-opacity="0.3"/>
+      <stop offset="20%" stop-color="#6366f1" stop-opacity="0.5"/>
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.8"/>
+      <stop offset="80%" stop-color="#6366f1" stop-opacity="0.5"/>
       <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="shield" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#818cf8"/>
-      <stop offset="100%" stop-color="#4f46e5"/>
+    <linearGradient id="shieldFill" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#a5b4fc"/>
+      <stop offset="40%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#3730a3"/>
     </linearGradient>
-    <linearGradient id="shimmer" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#c7d2fe" stop-opacity="0.8"/>
-      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.4"/>
-      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.8"/>
+    <linearGradient id="shieldStroke" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#c7d2fe"/>
+      <stop offset="100%" stop-color="#6366f1"/>
     </linearGradient>
-    <filter id="glowFilter">
-      <feGaussianBlur stdDeviation="6" result="blur"/>
+    <linearGradient id="orbGlow" cx="50%" cy="40%" r="50%" fx="50%" fy="30%"
+                    gradientUnits="objectBoundingBox">
+      <stop offset="0%" stop-color="#e0e7ff" stop-opacity="0.9"/>
+      <stop offset="60%" stop-color="#818cf8" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#4f46e5" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="iconGlow">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
-    <filter id="softGlow">
-      <feGaussianBlur stdDeviation="2" result="blur"/>
+    <filter id="textGlow">
+      <feGaussianBlur stdDeviation="1.5" result="blur"/>
       <feMerge>
         <feMergeNode in="blur"/>
         <feMergeNode in="SourceGraphic"/>
       </feMerge>
     </filter>
+    <filter id="dotGlow">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <radialGradient id="spotL" cx="25%" cy="50%" r="40%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="spotR" cx="75%" cy="50%" r="40%">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0"/>
+    </radialGradient>
   </defs>
 
   <!-- Background -->
-  <rect width="1200" height="300" fill="url(#bg)" rx="12"/>
+  <rect width="1200" height="320" fill="url(#bg)" rx="16"/>
 
-  <!-- Subtle grid pattern -->
-  <g opacity="0.04" stroke="#818cf8" stroke-width="0.5">
-    <line x1="0" y1="50" x2="1200" y2="50"/>
-    <line x1="0" y1="100" x2="1200" y2="100"/>
-    <line x1="0" y1="150" x2="1200" y2="150"/>
-    <line x1="0" y1="200" x2="1200" y2="200"/>
-    <line x1="0" y1="250" x2="1200" y2="250"/>
-    <line x1="100" y1="0" x2="100" y2="300"/>
-    <line x1="200" y1="0" x2="200" y2="300"/>
-    <line x1="300" y1="0" x2="300" y2="300"/>
-    <line x1="400" y1="0" x2="400" y2="300"/>
-    <line x1="500" y1="0" x2="500" y2="300"/>
-    <line x1="600" y1="0" x2="600" y2="300"/>
-    <line x1="700" y1="0" x2="700" y2="300"/>
-    <line x1="800" y1="0" x2="800" y2="300"/>
-    <line x1="900" y1="0" x2="900" y2="300"/>
-    <line x1="1000" y1="0" x2="1000" y2="300"/>
-    <line x1="1100" y1="0" x2="1100" y2="300"/>
+  <!-- Ambient light spots -->
+  <rect width="1200" height="320" fill="url(#spotL)" rx="16"/>
+  <rect width="1200" height="320" fill="url(#spotR)" rx="16"/>
+
+  <!-- Faint dot grid -->
+  <g opacity="0.08" fill="#6366f1">
+    <circle cx="80" cy="40" r="1"/><circle cx="160" cy="40" r="1"/><circle cx="240" cy="40" r="1"/>
+    <circle cx="320" cy="40" r="1"/><circle cx="400" cy="40" r="1"/><circle cx="480" cy="40" r="1"/>
+    <circle cx="560" cy="40" r="1"/><circle cx="640" cy="40" r="1"/><circle cx="720" cy="40" r="1"/>
+    <circle cx="800" cy="40" r="1"/><circle cx="880" cy="40" r="1"/><circle cx="960" cy="40" r="1"/>
+    <circle cx="1040" cy="40" r="1"/><circle cx="1120" cy="40" r="1"/>
+
+    <circle cx="80" cy="100" r="1"/><circle cx="160" cy="100" r="1"/><circle cx="240" cy="100" r="1"/>
+    <circle cx="320" cy="100" r="1"/><circle cx="400" cy="100" r="1"/><circle cx="480" cy="100" r="1"/>
+    <circle cx="560" cy="100" r="1"/><circle cx="640" cy="100" r="1"/><circle cx="720" cy="100" r="1"/>
+    <circle cx="800" cy="100" r="1"/><circle cx="880" cy="100" r="1"/><circle cx="960" cy="100" r="1"/>
+    <circle cx="1040" cy="100" r="1"/><circle cx="1120" cy="100" r="1"/>
+
+    <circle cx="80" cy="160" r="1"/><circle cx="160" cy="160" r="1"/><circle cx="240" cy="160" r="1"/>
+    <circle cx="320" cy="160" r="1"/><circle cx="400" cy="160" r="1"/><circle cx="480" cy="160" r="1"/>
+    <circle cx="560" cy="160" r="1"/><circle cx="640" cy="160" r="1"/><circle cx="720" cy="160" r="1"/>
+    <circle cx="800" cy="160" r="1"/><circle cx="880" cy="160" r="1"/><circle cx="960" cy="160" r="1"/>
+    <circle cx="1040" cy="160" r="1"/><circle cx="1120" cy="160" r="1"/>
+
+    <circle cx="80" cy="220" r="1"/><circle cx="160" cy="220" r="1"/><circle cx="240" cy="220" r="1"/>
+    <circle cx="320" cy="220" r="1"/><circle cx="400" cy="220" r="1"/><circle cx="480" cy="220" r="1"/>
+    <circle cx="560" cy="220" r="1"/><circle cx="640" cy="220" r="1"/><circle cx="720" cy="220" r="1"/>
+    <circle cx="800" cy="220" r="1"/><circle cx="880" cy="220" r="1"/><circle cx="960" cy="220" r="1"/>
+    <circle cx="1040" cy="220" r="1"/><circle cx="1120" cy="220" r="1"/>
+
+    <circle cx="80" cy="280" r="1"/><circle cx="160" cy="280" r="1"/><circle cx="240" cy="280" r="1"/>
+    <circle cx="320" cy="280" r="1"/><circle cx="400" cy="280" r="1"/><circle cx="480" cy="280" r="1"/>
+    <circle cx="560" cy="280" r="1"/><circle cx="640" cy="280" r="1"/><circle cx="720" cy="280" r="1"/>
+    <circle cx="800" cy="280" r="1"/><circle cx="880" cy="280" r="1"/><circle cx="960" cy="280" r="1"/>
+    <circle cx="1040" cy="280" r="1"/><circle cx="1120" cy="280" r="1"/>
   </g>
 
-  <!-- Glow line -->
-  <rect x="0" y="148" width="1200" height="4" fill="url(#glow)"/>
+  <!-- Top accent line -->
+  <rect x="0" y="0" width="1200" height="3" rx="1.5" fill="url(#accentLine)"/>
 
-  <!-- Shield icon -->
-  <g transform="translate(420, 70)" filter="url(#glowFilter)">
-    <!-- Shield shape -->
-    <path d="M60 10 L110 30 L110 80 C110 120 60 150 60 150 C60 150 10 120 10 80 L10 30 Z"
-          fill="url(#shield)" opacity="0.9" stroke="#a5b4fc" stroke-width="1.5"/>
-    <!-- Void symbol inside shield -->
-    <circle cx="60" cy="75" r="25" fill="none" stroke="#c7d2fe" stroke-width="2.5" opacity="0.9"/>
-    <circle cx="60" cy="75" r="12" fill="none" stroke="#e0e7ff" stroke-width="1.5" opacity="0.7"/>
-    <circle cx="60" cy="75" r="4" fill="#e0e7ff" opacity="0.8"/>
-    <!-- Lock keyhole -->
-    <rect x="57" y="75" width="6" height="12" rx="1" fill="#e0e7ff" opacity="0.6"/>
+  <!-- ═══════════ SHIELD ICON (left of title) ═══════════ -->
+  <g transform="translate(340, 68)" filter="url(#iconGlow)">
+    <!-- Shield body -->
+    <path d="M50 8 L96 28 L96 72 C96 108 50 138 50 138 C50 138 4 108 4 72 L4 28 Z"
+          fill="url(#shieldFill)" opacity="0.85" stroke="url(#shieldStroke)" stroke-width="2"/>
+
+    <!-- Inner glow orb -->
+    <ellipse cx="50" cy="62" rx="22" ry="22" fill="url(#orbGlow)" opacity="0.5"/>
+
+    <!-- Concentric void rings -->
+    <circle cx="50" cy="68" r="26" fill="none" stroke="#c7d2fe" stroke-width="1.5" opacity="0.5" stroke-dasharray="4 6"/>
+    <circle cx="50" cy="68" r="17" fill="none" stroke="#e0e7ff" stroke-width="1.5" opacity="0.7"/>
+    <circle cx="50" cy="68" r="6" fill="#e0e7ff" opacity="0.9"/>
+
+    <!-- Keyhole -->
+    <path d="M50 68 L50 82" stroke="#c7d2fe" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
   </g>
 
-  <!-- Title -->
-  <text x="600" y="130" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="62" font-weight="700" fill="#e0e7ff" letter-spacing="6" filter="url(#softGlow)">VOIDSHIELD</text>
+  <!-- ═══════════ TITLE (right of shield) ═══════════ -->
+  <text x="470" y="138" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, sans-serif"
+        font-size="72" font-weight="800" fill="#e0e7ff" letter-spacing="8"
+        filter="url(#textGlow)">VOIDSHIELD</text>
 
   <!-- Tagline -->
-  <text x="600" y="175" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" fill="#94a3b8" letter-spacing="4">CODE PROTECTION FOR JAVASCRIPT &amp; TYPESCRIPT</text>
+  <text x="473" y="175" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, sans-serif"
+        font-size="16" fill="#64748b" letter-spacing="5" font-weight="400">CODE PROTECTION FOR JAVASCRIPT &amp; TYPESCRIPT</text>
 
-  <!-- Decorative encrypted bytes -->
-  <text x="80" y="240" font-family="'SF Mono', 'Fira Code', monospace" font-size="11" fill="#6366f1" opacity="0.25">a7 3f c1 08 9b e2 4d f6 11 ba 55 d8 2c 70 a3 ee</text>
-  <text x="680" y="240" font-family="'SF Mono', 'Fira Code', monospace" font-size="11" fill="#6366f1" opacity="0.25">f4 19 8c b7 63 d0 25 ae 7f 42 c9 1d 86 5b e8 03</text>
+  <!-- ═══════════ BADGES ═══════════ -->
+  <!-- AES badge -->
+  <rect x="473" y="198" width="110" height="28" rx="14" fill="#1e1b4b" stroke="#4338ca" stroke-width="1" opacity="0.9"/>
+  <text x="528" y="217" text-anchor="middle" font-family="'SF Mono', 'Fira Code', 'Cascadia Code', monospace"
+        font-size="11" fill="#a5b4fc" font-weight="500">AES-128-CTR</text>
 
-  <!-- Version badge -->
-  <rect x="540" y="192" width="120" height="26" rx="13" fill="#1e1b4b" stroke="#4f46e5" stroke-width="1"/>
-  <text x="600" y="210" text-anchor="middle" font-family="'SF Mono', 'Fira Code', monospace" font-size="12" fill="#a5b4fc">AES-128-CTR</text>
+  <!-- Vite badge -->
+  <rect x="596" y="198" width="68" height="28" rx="14" fill="#1a1520" stroke="#7c3aed" stroke-width="1" opacity="0.9"/>
+  <text x="630" y="217" text-anchor="middle" font-family="'SF Mono', 'Fira Code', 'Cascadia Code', monospace"
+        font-size="11" fill="#a78bfa" font-weight="500">Vite</text>
 
-  <!-- Bottom border glow -->
-  <rect x="200" y="290" width="800" height="2" rx="1" fill="url(#glow)"/>
+  <!-- MIT badge -->
+  <rect x="677" y="198" width="58" height="28" rx="14" fill="#0f1a1a" stroke="#2dd4bf" stroke-width="1" opacity="0.9"/>
+  <text x="706" y="217" text-anchor="middle" font-family="'SF Mono', 'Fira Code', 'Cascadia Code', monospace"
+        font-size="11" fill="#5eead4" font-weight="500">MIT</text>
+
+  <!-- ═══════════ DECORATIVE HEX ═══════════ -->
+  <text x="60" y="296" font-family="'SF Mono', 'Fira Code', monospace" font-size="10" fill="#334155" opacity="0.5"
+        letter-spacing="1">a7 3f c1 08 9b e2 4d f6 11 ba 55 d8 2c 70 a3 ee 5f 92 b4</text>
+  <text x="700" y="296" font-family="'SF Mono', 'Fira Code', monospace" font-size="10" fill="#334155" opacity="0.5"
+        letter-spacing="1">f4 19 8c b7 63 d0 25 ae 7f 42 c9 1d 86 5b e8 03 d1 a6 7e</text>
+
+  <!-- Bottom accent line -->
+  <rect x="0" y="317" width="1200" height="3" rx="1.5" fill="url(#accentLine)"/>
 </svg>
