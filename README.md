@@ -1,64 +1,160 @@
 # Voidshield
 
-Self-mutating code protection. Your binary contains nothing — the code is a ghost that never stops moving.
+Code protection for JavaScript and TypeScript. Strings are AES-encrypted, keys rotate at runtime, and every copy is structurally unique.
 
-## What it does
-
-Voidshield wraps your sensitive functions in six defense layers that operate autonomously — no server required:
-
-1. **Autonomous Key Chain** — Keys rotate every N minutes + every N executions, derived from hardware-bound secrets via HKDF
-2. **Algorithm Polymorphism** — 100+ structurally different variants of each function, one active at a time
-3. **Self-Rewriting Code** — Memory pattern changes after every execution, seeded by device entropy
-4. **Hardware-Bound Keys** — Master secret sealed in Secure Enclave / TPM / TEE, never exportable
-5. **Tripwire Mesh** — Multi-signal detection (timing, integrity, environment, memory) triggers mutation, not crash
-6. **Per-User Fingerprint** — Every copy is structurally unique, traceable if leaked
-
-Reverse engineer it — you find the void.
-
-## Install
+## Quick start
 
 ```bash
-npm install voidshield
+npm install @voidshield/vite
 ```
 
-## Usage
+Add the plugin to your Vite config:
+
+```ts
+// vite.config.ts
+import { defineConfig } from "vite";
+import voidshield from "@voidshield/vite";
+
+export default defineConfig({
+  plugins: [
+    voidshield({
+      seed: "my-app-v1",
+      serverKeyEndpoint: "/__voidshield/key",
+    }),
+  ],
+});
+```
+
+Build:
 
 ```bash
-# Initialize
-npx voidshield init
-
-# Protect sensitive code
-npx voidshield protect src/core/pricing.ts --variants 50 --rotation 5m
-
-# Package with per-user fingerprint
-npx voidshield package --distribution-id user-47291
+npx vite build
 ```
 
-## Why
+That's it. Every string in your bundle is now AES-128-CTR encrypted, control flow is flattened, identifiers are renamed, and dead code is injected.
 
-Every existing protection tool is broken:
+## Serving the key
 
-| Tool | Problem |
+The build outputs a `.voidshield/` directory inside your build folder containing the AES key (16 bytes). Your server needs to serve this key at the endpoint you configured.
+
+**Express example:**
+
+```js
+import express from "express";
+import { readFileSync } from "fs";
+import { join } from "path";
+
+const app = express();
+
+app.get("/__voidshield/key/:buildId", (req, res) => {
+  const keyPath = join("dist/.voidshield", `${req.params.buildId}.bin`);
+  res.set("Cache-Control", "no-store");
+  res.set("Content-Type", "application/octet-stream");
+  res.send(readFileSync(keyPath));
+});
+
+app.use(express.static("dist"));
+app.listen(3000);
+```
+
+The key is fetched once on page load via sync XHR before any of your code runs. Without the key, every string in the bundle is ciphertext.
+
+## Options
+
+```ts
+voidshield({
+  // Deterministic seed — same seed = same output (default: random)
+  seed: "my-app-v1",
+
+  // Server endpoint for the AES key (enables AES-128-CTR encryption)
+  serverKeyEndpoint: "/__voidshield/key",
+
+  // Per-user fingerprint — different variable names, control flow, dead code per copy
+  fingerprintId: "user-47291",
+
+  // Include/exclude files
+  include: [/src\/core/],
+  exclude: [/\.test\./, /node_modules/],
+
+  // Toggle individual transforms (all enabled by default)
+  pipeline: {
+    stringEncrypt: true,       // AES-encrypt all string literals
+    controlFlowFlatten: true,  // switch-dispatch control flow
+    identifierRename: true,    // rename variables and functions
+    deadCodeInsert: true,      // inject unreachable decoy code
+    constantBlinding: true,    // hide numeric constants behind XOR
+    blockReorder: true,        // shuffle basic blocks
+    nopPadding: true,          // insert no-op instructions
+    propertyIndirection: true, // obj.x -> obj[computed]
+    memberKeyMangle: true,     // obfuscate property access keys
+    antiDebug: true,           // debugger statement injection
+    selfDefend: true,          // tripwire mesh (timing, integrity, devtools detection)
+    runtimeDecrypt: true,      // autonomous key rotation + self-rewriting memory
+    expressionRewrite: true,   // algebraic expression transforms
+    controlFlowDiversify: true,// structural variation per build
+  },
+});
+```
+
+## What happens to your code
+
+**Before** (your source):
+
+```js
+const API_KEY = "sk-secret-key-12345";
+const endpoint = "https://api.example.com/v2/data";
+```
+
+**After** (in the bundle):
+
+```js
+var _w = typeof window !== "undefined" ? window : globalThis;
+var _sk = _w.__vsKey || new Uint8Array(16);
+// ... AES S-box, key expansion, CTR decrypt ...
+var _i1 = [/* encrypted bytes */];
+// String 0: 76 encrypted bytes → decrypted on access
+// String 1: 112 encrypted bytes → decrypted on access
+// Server key zeroed from memory after init
+delete _w.__vsKey;
+```
+
+Strings only exist as plaintext for the instant they're used. The epoch key rotates every ~600 calls or ~30 seconds, re-encrypting everything in memory with a new key.
+
+## Defense layers
+
+| Layer | What it does |
 |---|---|
-| Denuvo | Zero uncracked titles as of April 2026 |
-| VMProtect | Static — analyze once, done forever |
-| ProGuard/R8 | AI reads the output in seconds |
-| Jscrambler | JS only, per-build (not per-session) |
-| Guardsquare | Mobile only, enterprise pricing |
-
-Voidshield is **dynamic** (mutates per session), **universal** (JS/TS now, native coming), and **offline** (no server dependency).
+| **AES-128-CTR encryption** | Every string literal encrypted with a server-held key. Without the key, the bundle is ciphertext. |
+| **Autonomous key rotation** | Epoch keys derived via HKDF from the server key. Rotate every N calls + N seconds. Old keys zeroed. |
+| **Self-rewriting memory** | After AES decrypt, strings are re-encrypted with the epoch key. Memory pattern changes at every rotation. |
+| **Polymorphic dispatch** | 3 structurally different decrypt implementations. Active variant rotates each epoch. |
+| **Tripwire mesh** | Timing loops, function integrity hash, memory length check, eval detection, DevTools gap, perf precision. Triggers key poisoning (mutation), not crash. |
+| **Per-user fingerprint** | `fingerprintId` mixes into the build seed. Every copy has different variable names, control flow, and dead code. Traceable if leaked. |
+| **Hardware-bound build** | Build fingerprint collects platform-specific hardware IDs (macOS IOPlatformUUID, Linux machine-id, Windows MachineGuid) and derives keys via HKDF-SHA256. |
+| **14 transform passes** | Control flow flattening, identifier rename, constant blinding, dead code injection, block reorder, property indirection, expression rewrite, and more. |
 
 ## Packages
 
-| Package | What |
+| Package | Description |
 |---|---|
-| `@voidshield/core` | Variant generation, key chain, crypto, fingerprinting, tripwires, metamorphic engine |
-| `@voidshield/runtime` | Embedded runtime (WASM) — manages rotation, detection, mutation at execution time |
-| `@voidshield/cli` | Developer CLI — protect, build, package commands |
+| [`@voidshield/vite`](packages/vite) | Vite plugin — one-line integration |
+| [`@voidshield/core`](packages/core) | Transform engine, crypto, key derivation, fingerprinting |
+| [`@voidshield/cli`](packages/cli) | CLI tool |
+| [`@voidshield/runtime`](packages/runtime) | Runtime helpers |
 
-## Status
+## Platform packages (separate repos)
 
-**Phase 1: JavaScript/TypeScript protection** — in progress
+| Repo | Language |
+|---|---|
+| [voidshield-android](https://github.com/Ghostdiff/voidshield-android) | Kotlin / Gradle plugin |
+| [voidshield-swift](https://github.com/Ghostdiff/voidshield-swift) | Swift package (iOS/macOS) |
+| [voidshield-rust](https://github.com/Ghostdiff/voidshield-rust) | Rust crate |
+| [voidshield-wasm](https://github.com/Ghostdiff/voidshield-wasm) | WASM bindings |
+
+## Requirements
+
+- Node.js >= 22
+- Vite >= 5.0
 
 ## License
 
