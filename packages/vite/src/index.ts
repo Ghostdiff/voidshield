@@ -1,5 +1,7 @@
-import type { Plugin } from "vite";
+import type { Plugin, IndexHtmlTransformResult } from "vite";
 import { createHash, randomBytes } from "node:crypto";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { transformSource, type TransformPipeline } from "@voidshield/core";
 
 export interface VoidshieldOptions {
@@ -7,6 +9,7 @@ export interface VoidshieldOptions {
   include?: (string | RegExp)[];
   seed?: string;
   pipeline?: Partial<TransformPipeline>;
+  serverKeyEndpoint?: string;
 }
 
 const DEFAULT_EXCLUDE = [
@@ -33,44 +36,95 @@ export default function voidshield(options: VoidshieldOptions = {}): Plugin {
     controlFlowDiversify: true,
     deadCodeInsert: true,
     blockReorder: true,
+    nopPadding: true,
+    stringEncrypt: true,
+    antiDebug: true,
+    identifierRename: true,
+    controlFlowFlatten: true,
+    propertyIndirection: true,
+    memberKeyMangle: true,
+    runtimeDecrypt: true,
+    selfDefend: true,
     ...options.pipeline,
   };
 
+  // v9: Generate 16-byte AES-128 server key if endpoint configured
+  const serverKeyEndpoint = options.serverKeyEndpoint;
+  const serverKey = serverKeyEndpoint
+    ? new Uint8Array(randomBytes(16))
+    : undefined;
+  const buildId = createHash("sha256").update(buildSeed).digest("hex").slice(0, 16);
+
   let enabled = true;
+  let outDir = "";
 
   return {
     name: "voidshield",
     enforce: "post",
 
     configResolved(config) {
-      // Only protect production builds
       enabled = config.command === "build";
+      outDir = config.build.outDir;
     },
 
-    async transform(code, id) {
-      if (!enabled) return null;
-      if (!CODE_EXTENSIONS.test(id)) return null;
-      if (shouldExclude(id, excludePatterns, includePatterns)) return null;
+    transformIndexHtml(): IndexHtmlTransformResult | void {
+      if (!enabled || !serverKeyEndpoint || !serverKey) return;
 
-      // Per-file seed: build seed + file path → deterministic per file per build
-      const fileSeed = deriveFileSeed(buildSeed, id);
+      return [
+        {
+          tag: "script",
+          attrs: { type: "text/javascript" },
+          children: `(function(){` +
+            `var e="${serverKeyEndpoint}/${buildId}";` +
+            `var x=new XMLHttpRequest();` +
+            `x.open("GET",e,false);` +
+            `x.overrideMimeType("text/plain;charset=x-user-defined");` +
+            `x.send();` +
+            `if(x.status===200){` +
+            `var t=x.responseText,a=new Uint8Array(t.length);` +
+            `for(var i=0;i<t.length;i++)a[i]=t.charCodeAt(i)&255;` +
+            `var w=typeof window!=="undefined"?window:typeof globalThis!=="undefined"?globalThis:this;` +
+            `w.__vsKey=a` +
+            `}` +
+            `})()`,
+          injectTo: "head-prepend",
+        },
+      ];
+    },
+
+    async renderChunk(code, chunk) {
+      if (!enabled) return null;
+      if (!chunk.fileName.endsWith(".js")) return null;
+
+      const fileSeed = deriveFileSeed(buildSeed, chunk.fileName);
 
       try {
         const result = await transformSource(code, {
           seed: fileSeed,
           pipeline,
-          filename: id,
+          filename: chunk.fileName,
+          serverKey,
         });
 
         return {
           code: result.code,
-          map: null, // source maps intentionally stripped — this is protection
+          map: null,
         };
       } catch {
-        // If a file fails to transform, pass it through unchanged
-        // rather than breaking the build
         return null;
       }
+    },
+
+    writeBundle() {
+      if (!serverKey || !serverKeyEndpoint) return;
+
+      const keyDir = join(outDir, ".voidshield");
+      mkdirSync(keyDir, { recursive: true });
+      writeFileSync(join(keyDir, `${buildId}.bin`), serverKey);
+      writeFileSync(
+        join(keyDir, "manifest.json"),
+        JSON.stringify({ buildId, keyFile: `${buildId}.bin`, endpoint: serverKeyEndpoint })
+      );
     },
   };
 }

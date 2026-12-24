@@ -1,11 +1,14 @@
 import { parse, print } from "@swc/core";
 import { createHash, randomBytes } from "node:crypto";
-import { applyTransforms, type TransformPipeline, DEFAULT_PIPELINE } from "./variants/transforms.js";
+import { applyTransforms, applyModuleTransforms, type TransformPipeline, DEFAULT_PIPELINE } from "./variants/transforms.js";
+import { applyPostTransforms } from "./variants/postTransforms.js";
+import { collectBuildFingerprint, mixSeeds } from "./buildFingerprint.js";
 
 export interface TransformOptions {
   seed?: Uint8Array;
   pipeline?: TransformPipeline;
   filename?: string;
+  serverKey?: Uint8Array;
 }
 
 export interface TransformResult {
@@ -13,13 +16,22 @@ export interface TransformResult {
   hash: string;
 }
 
+// Machine fingerprint collected once per process
+let cachedFingerprint: Uint8Array | null = null;
+
 export async function transformSource(
   source: string,
   options: TransformOptions = {}
 ): Promise<TransformResult> {
   const { pipeline = DEFAULT_PIPELINE, filename } = options;
 
-  const seed = options.seed ?? new Uint8Array(randomBytes(32));
+  const userSeed = options.seed ?? new Uint8Array(randomBytes(32));
+
+  // Mix user seed with machine-specific entropy
+  if (!cachedFingerprint) {
+    cachedFingerprint = collectBuildFingerprint();
+  }
+  const seed = mixSeeds(userSeed, cachedFingerprint);
 
   const isTs =
     filename?.endsWith(".ts") ||
@@ -38,8 +50,14 @@ export async function transformSource(
     return applyTransforms(item, seed, pipeline);
   });
 
-  const output = await print(ast, { minify: false });
-  const hash = createHash("sha256").update(output.code).digest("hex");
+  ast.body = applyModuleTransforms(ast.body, seed, pipeline);
 
-  return { code: output.code, hash };
+  const output = await print(ast, { minify: false });
+
+  // Post-print text transforms: runtime decryption wrapper + self-defense
+  const finalCode = applyPostTransforms(output.code, seed, pipeline, options.serverKey);
+
+  const hash = createHash("sha256").update(finalCode).digest("hex");
+
+  return { code: finalCode, hash };
 }
